@@ -1,0 +1,421 @@
+```react
+import React, { useState, useMemo, useEffect } from 'react';
+import {
+  Plus, Trash2, ArrowUpRight, ArrowDownRight,
+  Wallet, PiggyBank, Calendar, Tag, Search,
+  TrendingUp, Percent, CheckCircle, Plane,
+  MapPin, Home, List, Crosshair, X, ChevronRight
+} from 'lucide-react';
+
+const INITIAL_TRANSACTIONS = [
+  { id: '1', description: 'Stipendio', amount: 2500, type: 'income', category: 'Stipendio', date: '2026-05-01' },
+  { id: '2', description: 'Esselunga', amount: 124.50, type: 'expense', category: 'Alimentari', date: '2026-05-03' },
+  { id: '3', description: 'Netflix', amount: 17.99, type: 'expense', category: 'Svago', date: '2026-05-05' },
+  { id: '4', description: 'Benzina', amount: 60.00, type: 'expense', category: 'Trasporti', date: '2026-05-08' },
+  { id: '5', description: 'Affitto', amount: 750.00, type: 'expense', category: 'Casa', date: '2026-05-10' }
+];
+
+const INITIAL_TRIPS = [
+  {
+    id: 't1', name: 'Weekend Barcellona', destination: 'Spagna',
+    startDate: '2026-06-12', endDate: '2026-06-14', budget: 500,
+    expenses: [
+      { id: 'e1', description: 'Volo', amount: 120, category: 'Trasporti', date: '2026-06-12' },
+      { id: 'e2', description: 'Hotel', amount: 180, category: 'Casa', date: '2026-06-12' }
+    ]
+  }
+];
+
+const EXPENSE_CATEGORIES = [
+  { name: 'Alimentari', color: 'bg-amber-500', text: 'text-amber-500' },
+  { name: 'Casa', color: 'bg-blue-500', text: 'text-blue-500' },
+  { name: 'Trasporti', color: 'bg-purple-500', text: 'text-purple-500' },
+  { name: 'Svago', color: 'bg-pink-500', text: 'text-pink-500' },
+  { name: 'Salute', color: 'bg-emerald-500', text: 'text-emerald-500' }
+];
+
+const INCOME_CATEGORIES = [
+  { name: 'Stipendio', color: 'bg-emerald-500', text: 'text-emerald-500' },
+  { name: 'Extra', color: 'bg-teal-500', text: 'text-teal-500' }
+];
+
+export default function App() {
+  // Iniezione dei meta tag per iOS PWA (Schermo intero e icona)
+  useEffect(() => {
+    const metaTags = [
+      { name: 'apple-mobile-web-app-capable', content: 'yes' },
+      { name: 'apple-mobile-web-app-status-bar-style', content: 'black-translucent' },
+      { name: 'apple-mobile-web-app-title', content: 'Finanze' },
+      { name: 'theme-color', content: '#ffffff' },
+      { name: 'viewport', content: 'width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no' }
+    ];
+
+    metaTags.forEach(tag => {
+      if (!document.querySelector(`meta[name="${tag.name}"]`)) {
+        const meta = document.createElement('meta');
+        meta.name = tag.name;
+        meta.content = tag.content;
+        document.head.appendChild(meta);
+      }
+    });
+
+    // Icona personalizzata per la Home dell'iPhone
+    if (!document.querySelector('link[rel="apple-touch-icon"]')) {
+      const linkIcon = document.createElement('link');
+      linkIcon.rel = 'apple-touch-icon';
+      linkIcon.href = 'https://cdn-icons-png.flaticon.com/512/3135/3135679.png'; // Icona portafoglio di esempio
+      document.head.appendChild(linkIcon);
+    }
+  }, []);
+
+  const [activeTab, setActiveTab] = useState('home');
+  const [transactions, setTransactions] = useState(INITIAL_TRANSACTIONS);
+  const [trips, setTrips] = useState(INITIAL_TRIPS);
+  const [budgetLimit, setBudgetLimit] = useState(1500);
+  const [savingsGoal, setSavingsGoal] = useState({ title: 'Emergenze', target: 5000, current: 1500 });
+  
+  const [showAddTransaction, setShowAddTransaction] = useState(false);
+  const [showAddTrip, setShowAddTrip] = useState(false);
+  const [selectedTrip, setSelectedTrip] = useState(null);
+
+  const [txType, setTxType] = useState('expense');
+  const [txDesc, setTxDesc] = useState('');
+  const [txAmount, setTxAmount] = useState('');
+  const [txCat, setTxCat] = useState('Alimentari');
+  const [txDate, setTxDate] = useState(new Date().toISOString().split('T')[0]);
+
+  const [tripName, setTripName] = useState('');
+  const [tripDest, setTripDest] = useState('');
+  const [tripBudget, setTripBudget] = useState('');
+
+  const [tripExpDesc, setTripExpDesc] = useState('');
+  const [tripExpAmount, setTripExpAmount] = useState('');
+
+  const totals = useMemo(() => {
+    let income = 0; let expense = 0;
+    transactions.forEach(t => t.type === 'income' ? income += t.amount : expense += t.amount);
+    return { income, expense, balance: income - expense };
+  }, [transactions]);
+
+  const recentTransactions = useMemo(() => 
+    [...transactions].sort((a, b) => new Date(b.date) - new Date(a.date)).slice(0, 5)
+  , [transactions]);
+
+  const handleAddTransaction = (e) => {
+    e.preventDefault();
+    if (!txDesc || !txAmount) return;
+    setTransactions([{
+      id: crypto.randomUUID(), description: txDesc, amount: parseFloat(txAmount),
+      type: txType, category: txCat, date: txDate
+    }, ...transactions]);
+    setShowAddTransaction(false);
+    setTxDesc(''); setTxAmount('');
+  };
+
+  const handleAddTrip = (e) => {
+    e.preventDefault();
+    if (!tripName || !tripBudget) return;
+    setTrips([...trips, {
+      id: crypto.randomUUID(), name: tripName, destination: tripDest,
+      budget: parseFloat(tripBudget), expenses: [], startDate: new Date().toISOString().split('T')[0]
+    }]);
+    setShowAddTrip(false);
+    setTripName(''); setTripDest(''); setTripBudget('');
+  };
+
+  const handleAddTripExpense = (e) => {
+    e.preventDefault();
+    if (!tripExpDesc || !tripExpAmount) return;
+    setTrips(trips.map(t => {
+      if (t.id === selectedTrip.id) {
+        return {
+          ...t, expenses: [...t.expenses, {
+            id: crypto.randomUUID(), description: tripExpDesc, amount: parseFloat(tripExpAmount),
+            date: new Date().toISOString().split('T')[0], category: 'Altro'
+          }]
+        };
+      }
+      return t;
+    }));
+    setTripExpDesc(''); setTripExpAmount('');
+  };
+
+  const deleteTransaction = (id) => setTransactions(transactions.filter(t => t.id !== id));
+  
+  const TransactionItem = ({ t, onDelete }) => {
+    const isIncome = t.type === 'income';
+    const cat = [...EXPENSE_CATEGORIES, ...INCOME_CATEGORIES].find(c => c.name === t.category);
+    return (
+      <div className="flex items-center justify-between p-4 bg-white border-b border-slate-50 active:bg-slate-50 transition">
+        <div className="flex items-center gap-3">
+          <div className={`w-10 h-10 rounded-full flex items-center justify-center bg-slate-50 ${cat?.text || 'text-slate-500'}`}>
+            <Tag className="w-5 h-5" />
+          </div>
+          <div>
+            <p className="font-semibold text-slate-800 text-sm">{t.description}</p>
+            <p className="text-xs text-slate-400">{new Date(t.date).toLocaleDateString('it-IT')} • {t.category}</p>
+          </div>
+        </div>
+        <div className="flex items-center gap-3">
+          <span className={`font-bold text-sm ${isIncome ? 'text-emerald-600' : 'text-slate-800'}`}>
+            {isIncome ? '+' : '-'}{t.amount.toLocaleString('it-IT', { style: 'currency', currency: 'EUR' })}
+          </span>
+          {onDelete && (
+            <button onClick={() => onDelete(t.id)} className="p-2 text-rose-500 opacity-50 hover:opacity-100">
+              <Trash2 className="w-4 h-4" />
+            </button>
+          )}
+        </div>
+      </div>
+    );
+  };
+
+  return (
+    <div className="mx-auto max-w-md h-screen bg-slate-50 overflow-hidden relative shadow-2xl sm:border-x sm:border-slate-200 flex flex-col font-sans">
+      
+      {/* SafeArea iOS (Spazio per la status bar quando l'app è in full screen) */}
+      <div className="h-12 bg-white flex-shrink-0"></div>
+
+      <header className="bg-white px-5 pt-2 pb-4 shadow-sm z-10 flex-shrink-0">
+        <div className="flex items-center gap-3">
+          <div className="w-10 h-10 bg-indigo-600 rounded-xl flex items-center justify-center text-white shadow-lg shadow-indigo-200">
+            <Wallet className="w-5 h-5" />
+          </div>
+          <div>
+            <h1 className="text-lg font-bold text-slate-900 leading-none">Finanze</h1>
+            <p className="text-xs text-slate-500 font-medium mt-1">Bentornato</p>
+          </div>
+        </div>
+      </header>
+
+      <main className="flex-1 overflow-y-auto pb-28 scroll-smooth">
+        
+        {activeTab === 'home' && (
+          <div className="p-5 space-y-6">
+            <div className="bg-slate-900 rounded-3xl p-6 text-white shadow-xl shadow-slate-900/20 relative overflow-hidden">
+              <div className="absolute top-0 right-0 w-40 h-40 bg-indigo-500/20 rounded-full blur-2xl -mr-10 -mt-10"></div>
+              <p className="text-slate-400 text-sm font-medium">Saldo Totale</p>
+              <h2 className="text-4xl font-black mt-1 tracking-tight">
+                {totals.balance.toLocaleString('it-IT', { style: 'currency', currency: 'EUR' })}
+              </h2>
+              <div className="flex gap-4 mt-6">
+                <div className="flex-1 bg-white/10 p-3 rounded-2xl backdrop-blur-md">
+                  <div className="flex items-center gap-1 text-emerald-400 text-xs font-semibold mb-1">
+                    <ArrowUpRight className="w-3 h-3" /> Entrate
+                  </div>
+                  <p className="font-bold">{totals.income.toLocaleString('it-IT', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 })}</p>
+                </div>
+                <div className="flex-1 bg-white/10 p-3 rounded-2xl backdrop-blur-md">
+                  <div className="flex items-center gap-1 text-rose-400 text-xs font-semibold mb-1">
+                    <ArrowDownRight className="w-3 h-3" /> Uscite
+                  </div>
+                  <p className="font-bold">{totals.expense.toLocaleString('it-IT', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 })}</p>
+                </div>
+              </div>
+            </div>
+
+            <div>
+              <div className="flex justify-between items-end mb-3">
+                <h3 className="font-bold text-slate-800">Recenti</h3>
+                <button onClick={() => setActiveTab('list')} className="text-indigo-600 text-sm font-semibold">Vedi tutte</button>
+              </div>
+              <div className="bg-white rounded-3xl overflow-hidden shadow-sm border border-slate-100">
+                {recentTransactions.map(t => <TransactionItem key={t.id} t={t} />)}
+              </div>
+            </div>
+          </div>
+        )}
+
+        {activeTab === 'list' && (
+          <div className="p-5">
+            <h2 className="text-xl font-bold text-slate-800 mb-4">Tutte le transazioni</h2>
+            <div className="bg-white rounded-3xl overflow-hidden shadow-sm border border-slate-100">
+              {transactions.map(t => <TransactionItem key={t.id} t={t} onDelete={deleteTransaction} />)}
+            </div>
+          </div>
+        )}
+
+        {activeTab === 'trips' && (
+          <div className="p-5 h-full flex flex-col">
+            {!selectedTrip ? (
+              <>
+                <div className="flex justify-between items-center mb-6">
+                  <h2 className="text-xl font-bold text-slate-800">I Miei Viaggi</h2>
+                  <button onClick={() => setShowAddTrip(true)} className="p-2 bg-indigo-100 text-indigo-700 rounded-full">
+                    <Plus className="w-5 h-5" />
+                  </button>
+                </div>
+                <div className="space-y-4">
+                  {trips.map(trip => {
+                    const spent = trip.expenses.reduce((s, e) => s + e.amount, 0);
+                    const progress = Math.min(100, (spent / trip.budget) * 100);
+                    return (
+                      <div key={trip.id} onClick={() => setSelectedTrip(trip)} className="bg-white p-5 rounded-3xl shadow-sm border border-slate-100 active:scale-95 transition cursor-pointer">
+                        <div className="flex justify-between items-start mb-4">
+                          <div>
+                            <h3 className="font-bold text-slate-800">{trip.name}</h3>
+                            <p className="text-xs text-slate-500 mt-1 flex items-center gap-1"><MapPin className="w-3 h-3"/> {trip.destination}</p>
+                          </div>
+                          <div className="w-10 h-10 bg-indigo-50 text-indigo-600 rounded-full flex items-center justify-center">
+                            <Plane className="w-5 h-5" />
+                          </div>
+                        </div>
+                        <div className="w-full bg-slate-100 rounded-full h-2 mb-2">
+                          <div className={`h-full rounded-full ${progress > 90 ? 'bg-rose-500' : 'bg-indigo-500'}`} style={{ width: `${progress}%` }}></div>
+                        </div>
+                        <div className="flex justify-between text-xs font-semibold text-slate-500">
+                          <span>{spent.toLocaleString('it-IT', { style: 'currency', currency: 'EUR' })} spesi</span>
+                          <span>{trip.budget} € totali</span>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </>
+            ) : (
+              <div className="animate-in slide-in-from-right-8 duration-200">
+                <button onClick={() => setSelectedTrip(null)} className="flex items-center gap-2 text-slate-500 mb-4 font-semibold text-sm">
+                  <X className="w-4 h-4" /> Chiudi dettaglio
+                </button>
+                <div className="bg-slate-900 p-6 rounded-3xl text-white mb-6">
+                  <h2 className="text-2xl font-bold">{selectedTrip.name}</h2>
+                  <p className="text-indigo-300 text-sm mt-1 mb-6">{selectedTrip.destination}</p>
+                  <p className="text-xs text-slate-400">Budget Consumato</p>
+                  <p className="text-3xl font-black mt-1">
+                    {selectedTrip.expenses.reduce((s, e) => s + e.amount, 0).toLocaleString('it-IT', { style: 'currency', currency: 'EUR' })}
+                    <span className="text-sm font-medium text-slate-500 ml-1">/ {selectedTrip.budget} €</span>
+                  </p>
+                </div>
+                
+                <h3 className="font-bold text-slate-800 mb-3">Spese Viaggio</h3>
+                <form onSubmit={handleAddTripExpense} className="flex gap-2 mb-4">
+                  <input type="text" placeholder="Descrizione" value={tripExpDesc} onChange={e => setTripExpDesc(e.target.value)} className="flex-1 bg-white border border-slate-200 rounded-xl px-3 py-2 text-sm outline-none focus:border-indigo-500" />
+                  <input type="number" placeholder="€" value={tripExpAmount} onChange={e => setTripExpAmount(e.target.value)} className="w-20 bg-white border border-slate-200 rounded-xl px-3 py-2 text-sm outline-none focus:border-indigo-500" />
+                  <button type="submit" className="bg-indigo-600 text-white rounded-xl px-4 font-bold flex items-center justify-center"><Plus className="w-4 h-4"/></button>
+                </form>
+                
+                <div className="bg-white rounded-3xl border border-slate-100 overflow-hidden">
+                  {selectedTrip.expenses.map(e => (
+                    <div key={e.id} className="flex justify-between p-4 border-b border-slate-50">
+                      <span className="font-semibold text-sm text-slate-800">{e.description}</span>
+                      <span className="font-bold text-sm text-slate-800">{e.amount.toLocaleString('it-IT', { style: 'currency', currency: 'EUR' })}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+
+        {activeTab === 'goals' && (
+          <div className="p-5 space-y-6">
+            <h2 className="text-xl font-bold text-slate-800">Pianificazione</h2>
+            
+            <div className="bg-white p-6 rounded-3xl border border-slate-100 shadow-sm">
+              <div className="flex items-center gap-3 mb-4">
+                <div className="p-2 bg-rose-100 text-rose-600 rounded-xl"><Crosshair className="w-5 h-5"/></div>
+                <h3 className="font-bold text-slate-800">Budget Mensile</h3>
+              </div>
+              <p className="text-3xl font-black text-slate-900 mb-1">
+                {totals.expense.toLocaleString('it-IT', { style: 'currency', currency: 'EUR' })}
+              </p>
+              <p className="text-sm font-medium text-slate-400 mb-4">di {budgetLimit} €</p>
+              <div className="w-full bg-slate-100 rounded-full h-3 mb-2">
+                <div className="h-full rounded-full bg-indigo-600" style={{ width: `${Math.min(100, (totals.expense/budgetLimit)*100)}%` }}></div>
+              </div>
+            </div>
+
+            <div className="bg-white p-6 rounded-3xl border border-slate-100 shadow-sm">
+              <div className="flex items-center gap-3 mb-4">
+                <div className="p-2 bg-emerald-100 text-emerald-600 rounded-xl"><PiggyBank className="w-5 h-5"/></div>
+                <h3 className="font-bold text-slate-800">{savingsGoal.title}</h3>
+              </div>
+              <p className="text-3xl font-black text-slate-900 mb-1">
+                {savingsGoal.current.toLocaleString('it-IT', { style: 'currency', currency: 'EUR' })}
+              </p>
+              <p className="text-sm font-medium text-slate-400 mb-4">Obiettivo: {savingsGoal.target} €</p>
+              <div className="w-full bg-slate-100 rounded-full h-3 mb-2">
+                <div className="h-full rounded-full bg-emerald-500" style={{ width: `${(savingsGoal.current/savingsGoal.target)*100}%` }}></div>
+              </div>
+            </div>
+          </div>
+        )}
+      </main>
+
+      {activeTab !== 'trips' && !showAddTransaction && (
+        <button 
+          onClick={() => setShowAddTransaction(true)}
+          className="absolute bottom-28 right-5 w-14 h-14 bg-indigo-600 rounded-full shadow-lg shadow-indigo-300 flex items-center justify-center text-white active:scale-90 transition-transform z-20"
+        >
+          <Plus className="w-6 h-6" />
+        </button>
+      )}
+
+      {/* Padding inferiore aumentato per compensare la home indicator di iOS */}
+      <nav className="absolute bottom-0 w-full bg-white border-t border-slate-100 flex justify-around items-center h-24 px-2 pb-6 z-10">
+        {[
+          { id: 'home', icon: Home, label: 'Home' },
+          { id: 'list', icon: List, label: 'Storico' },
+          { id: 'trips', icon: Plane, label: 'Viaggi' },
+          { id: 'goals', icon: Crosshair, label: 'Budget' }
+        ].map(item => {
+          const Icon = item.icon;
+          const isActive = activeTab === item.id;
+          return (
+            <button key={item.id} onClick={() => { setActiveTab(item.id); setSelectedTrip(null); }} className="flex flex-col items-center justify-center w-16 h-full gap-1 active:scale-95 transition">
+              <div className={`p-1.5 rounded-xl transition-colors ${isActive ? 'bg-indigo-100 text-indigo-700' : 'text-slate-400'}`}>
+                <Icon className="w-6 h-6" strokeWidth={isActive ? 2.5 : 2} />
+              </div>
+              <span className={`text-[10px] font-bold ${isActive ? 'text-indigo-700' : 'text-slate-400'}`}>{item.label}</span>
+            </button>
+          )
+        })}
+      </nav>
+
+      {/* BOTTOM SHEET Aggiungi Transazione */}
+      <div className={`absolute inset-x-0 bottom-0 bg-white rounded-t-3xl shadow-[0_-10px_40px_rgba(0,0,0,0.1)] z-50 p-6 pb-12 transition-transform duration-300 ease-out transform ${showAddTransaction ? 'translate-y-0' : 'translate-y-full'}`}>
+        <div className="flex justify-between items-center mb-6">
+          <h2 className="text-xl font-bold text-slate-800">Nuova Operazione</h2>
+          <button onClick={() => setShowAddTransaction(false)} className="p-2 bg-slate-100 rounded-full text-slate-500"><X className="w-5 h-5"/></button>
+        </div>
+        <form onSubmit={handleAddTransaction} className="space-y-4">
+          <div className="flex bg-slate-100 p-1 rounded-xl">
+            <button type="button" onClick={() => setTxType('expense')} className={`flex-1 py-2 text-sm font-bold rounded-lg ${txType === 'expense' ? 'bg-white text-rose-600 shadow-sm' : 'text-slate-500'}`}>Uscita</button>
+            <button type="button" onClick={() => setTxType('income')} className={`flex-1 py-2 text-sm font-bold rounded-lg ${txType === 'income' ? 'bg-white text-emerald-600 shadow-sm' : 'text-slate-500'}`}>Entrata</button>
+          </div>
+          <div className="bg-slate-50 p-4 rounded-2xl flex items-center gap-2">
+            <span className="text-2xl font-bold text-slate-400">€</span>
+            <input type="number" required value={txAmount} onChange={e=>setTxAmount(e.target.value)} placeholder="0.00" className="bg-transparent text-3xl font-black text-slate-800 w-full outline-none placeholder:text-slate-300" />
+          </div>
+          <input type="text" required value={txDesc} onChange={e=>setTxDesc(e.target.value)} placeholder="Descrizione" className="w-full bg-slate-50 px-4 py-4 rounded-2xl outline-none font-medium text-slate-800 focus:bg-indigo-50" />
+          <button type="submit" className="w-full bg-indigo-600 text-white font-bold py-4 rounded-2xl active:bg-indigo-700 transition">Salva Operazione</button>
+        </form>
+      </div>
+
+      {/* BOTTOM SHEET Aggiungi Viaggio */}
+      <div className={`absolute inset-x-0 bottom-0 bg-white rounded-t-3xl shadow-[0_-10px_40px_rgba(0,0,0,0.1)] z-50 p-6 pb-12 transition-transform duration-300 ease-out transform ${showAddTrip ? 'translate-y-0' : 'translate-y-full'}`}>
+        <div className="flex justify-between items-center mb-6">
+          <h2 className="text-xl font-bold text-slate-800">Crea Viaggio</h2>
+          <button onClick={() => setShowAddTrip(false)} className="p-2 bg-slate-100 rounded-full text-slate-500"><X className="w-5 h-5"/></button>
+        </div>
+        <form onSubmit={handleAddTrip} className="space-y-3">
+          <input type="text" required value={tripName} onChange={e=>setTripName(e.target.value)} placeholder="Nome Viaggio" className="w-full bg-slate-50 px-4 py-4 rounded-2xl outline-none font-medium text-slate-800" />
+          <input type="text" required value={tripDest} onChange={e=>setTripDest(e.target.value)} placeholder="Destinazione" className="w-full bg-slate-50 px-4 py-4 rounded-2xl outline-none font-medium text-slate-800" />
+          <div className="flex items-center gap-3">
+            <input type="number" required value={tripBudget} onChange={e=>setTripBudget(e.target.value)} placeholder="Budget Max (€)" className="w-full bg-slate-50 px-4 py-4 rounded-2xl outline-none font-medium text-slate-800" />
+          </div>
+          <button type="submit" className="w-full bg-indigo-600 text-white font-bold py-4 rounded-2xl mt-2">Inizia Viaggio</button>
+        </form>
+      </div>
+
+      {/* Overlay Sfondo per Moduli */}
+      {(showAddTransaction || showAddTrip) && (
+        <div className="absolute inset-0 bg-slate-900/40 z-40" onClick={() => {setShowAddTransaction(false); setShowAddTrip(false);}}></div>
+      )}
+
+    </div>
+  );
+}
+
+
+```
